@@ -77,14 +77,10 @@ public class Funcionario {
   public String toString() {
     return "Funcionario [id="
         + id
-        + ", cpf="
-        + cpf
+        + ", cpf=[REDACTED]"
         + ", nome="
         + nome
-        + ", telefone="
-        + telefone
-        + ", salario="
-        + salario
+        + ", telefone=[REDACTED]"
         + "]";
   }
 }

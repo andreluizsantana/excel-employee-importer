@@ -1,10 +1,10 @@
 package com.example.lerArquivo.controller;
 
 import java.io.IOException;
+import java.io.InputStream;
 
-import org.apache.poi.hssf.usermodel.HSSFWorkbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.example.lerArquivo.dto.ApiResponse;
 import com.example.lerArquivo.exception.ArquivoInvalidoException;
 import com.example.lerArquivo.service.ServiceLerArquivo;
 
@@ -26,7 +27,7 @@ public class ControllerLerArquivo {
   }
 
   @PostMapping("/arquivoexcel")
-  public ResponseEntity<String> importarArquivo(@RequestParam("file") MultipartFile arquivo)
+  public ResponseEntity<ApiResponse> importarArquivo(@RequestParam("file") MultipartFile arquivo)
       throws ArquivoInvalidoException {
 
     if (arquivo.isEmpty()) {
@@ -38,38 +39,20 @@ public class ControllerLerArquivo {
       throw new ArquivoInvalidoException("Arquivo inválido");
     }
 
-    String extensao = getExtensao(nomeArquivo);
+    validarExtensao(nomeArquivo);
 
-    try (Workbook workbook = abrirPlanilha(arquivo, extensao)) {
+    try (InputStream input = arquivo.getInputStream(); Workbook workbook = WorkbookFactory.create(input)) {
       service.importarPlanilha(workbook);
-      return ResponseEntity.ok("Arquivo importado com sucesso.");
+      return ResponseEntity.ok(new ApiResponse("Arquivo importado com sucesso."));
     } catch (IOException e) {
-      throw new ArquivoInvalidoException("Erro ao ler o arquivo: " + e.getMessage(), e);
+      throw new ArquivoInvalidoException("Arquivo Excel inválido ou ilegível", e);
     }
   }
 
-  private Workbook abrirPlanilha(MultipartFile arquivo, String tipo) throws IOException {
-    String tipoMinusculo = tipo.toLowerCase();
-    if (tipoMinusculo.equals("xlsx")) {
-      return new XSSFWorkbook(arquivo.getInputStream());
-    } else if (tipoMinusculo.equals("xls")) {
-      return new HSSFWorkbook(arquivo.getInputStream());
-    } else if (tipoMinusculo.equals("csv")) {
-      throw new UnsupportedOperationException("Importação CSV ainda não implementada");
-    } else {
-      throw new IllegalArgumentException("Formato não suportado: " + tipo);
-    }
-  }
-
-  private String getExtensao(String nomeArquivo) {
-    if (nomeArquivo.endsWith(".xlsx")) {
-      return "xlsx";
-    } else if (nomeArquivo.endsWith(".xls")) {
-      return "xls";
-    } else if (nomeArquivo.endsWith(".csv")) {
-      return "csv";
-    } else {
-      throw new IllegalArgumentException("Formato inválido");
+  private void validarExtensao(String nomeArquivo) {
+    String normalized = nomeArquivo.toLowerCase(java.util.Locale.ROOT);
+    if (!normalized.endsWith(".xlsx") && !normalized.endsWith(".xls")) {
+      throw new ArquivoInvalidoException("Formato inválido; são aceitos arquivos .xls e .xlsx");
     }
   }
 }

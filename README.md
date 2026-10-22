@@ -37,7 +37,7 @@ cd excel-employee-importer
 Crie um banco de dados PostgreSQL:
 
 ```sql
-CREATE DATABASE excel_importer;
+CREATE DATABASE lerarquivo;
 ```
 
 ### 3. Configurar `application.properties`
@@ -45,9 +45,9 @@ CREATE DATABASE excel_importer;
 No arquivo `src/main/resources/application.properties`:
 
 ```properties
-spring.datasource.url=jdbc:postgresql://localhost:5432/excel_importer
-spring.datasource.username=seu_usuario
-spring.datasource.password=sua_senha
+spring.datasource.url=jdbc:postgresql://localhost:5432/lerarquivo
+spring.datasource.username=${DB_USERNAME}
+spring.datasource.password=${DB_PASSWORD}
 spring.datasource.driver-class-name=org.postgresql.Driver
 
 spring.jpa.hibernate.ddl-auto=update
@@ -59,9 +59,17 @@ server.port=8080
 
 ### 4. Instalar dependências e executar
 
+Defina as credenciais no ambiente antes de iniciar (exemplo Bash):
+
 ```bash
-mvn clean install
-mvn spring-boot:run
+export DB_USERNAME=seu_usuario
+export DB_PASSWORD=sua_senha
+```
+
+```bash
+cd lerArquivo
+bash mvnw test
+bash mvnw spring-boot:run
 ```
 
 A aplicação estará disponível em `http://localhost:8080`.
@@ -101,12 +109,12 @@ curl -X POST http://localhost:8080/api/importar/arquivoexcel \
 
 **Response de sucesso (200):**
 ```json
-"Arquivo importado com sucesso."
+{"message":"Arquivo importado com sucesso."}
 ```
 
 **Response de erro (400):**
 ```json
-"Erro de validação, arquivo inválido: Arquivo vazio"
+{"status":400,"message":"Arquivo vazio"}
 ```
 
 ## Formato esperado do Excel
@@ -119,13 +127,16 @@ A planilha deve ter as seguintes colunas (a partir da linha 2):
 | B | CPF | String |
 | C | Nome | String |
 | D | Telefone | String |
-| E | Salário | BigDecimal (use ponto ou vírgula) |
+| E | Salário | Número não negativo com até duas casas decimais (ex.: `3500,00` ou `3.500,00`) |
+
+CPF, nome, telefone e salário são obrigatórios. O CPF é validado pelos dígitos verificadores.
+Arquivos `.xls` e `.xlsx` são aceitos; o limite de upload padrão é 10 MB.
 
 **Exemplo:**
 ```
 ID    | CPF           | Nome              | Telefone      | Salário
-      | 123.456.789-0 | João Silva        | (83) 98765-4321 | 3.500,00
-      | 987.654.321-0 | Maria Santos      | (83) 99876-5432 | 4.200,50
+      | 529.982.247-25 | João Silva       | (83) 98765-4321 | 3.500,00
+      | 111.444.777-35 | Maria Santos     | (83) 99876-5432 | 4.200,50
 ```
 
 ## Recursos principais
@@ -135,7 +146,7 @@ ID    | CPF           | Nome              | Telefone      | Salário
 ✅ Conversão automática de tipos (BigDecimal, String)  
 ✅ Tratamento robusto de exceções  
 ✅ Persistência em banco de dados com JPA/Hibernate  
-✅ Logs estruturados  
+✅ Mensagens de erro consistentes sem expor detalhes internos
 ✅ Transações atômicas  
 
 ## Tratamento de erros
@@ -146,8 +157,8 @@ A API trata os seguintes cenários:
 |------|--------|----------|
 | Arquivo vazio | 400 | `Arquivo vazio` |
 | Formato não suportado | 400 | `Formato inválido` |
-| Arquivo corrompido | 400 | `Erro ao ler o arquivo` |
-| Salário inválido | 400 | `Erro ao converter salário na linha X` |
+| Arquivo corrompido | 400 | `O conteúdo enviado não é uma planilha Excel válida` |
+| Salário ou CPF inválido / campo obrigatório ausente | 400 | Mensagem com número da linha |
 | Erro interno | 500 | `Erro interno` |
 
 ## 📝 Exemplos práticos
