@@ -1,0 +1,36 @@
+name: Java CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: lerArquivo/pom.xml
+      - run: DB_PASSWORD=$(openssl rand -hex 24) DB_ADMIN_PASSWORD=$(openssl rand -hex 24) docker compose config -q
+      - run: bash mvnw -B -ntp clean verify com.github.spotbugs:spotbugs-maven-plugin:4.9.8.2:check
+        working-directory: lerArquivo
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jacoco
+          path: lerArquivo/target/site/jacoco
+          if-no-files-found: error
+      - name: Testar upload no Tomcat
+        run: |
+          export DB_PASSWORD=$(openssl rand -hex 24)
+          export DB_ADMIN_PASSWORD=$(openssl rand -hex 24)
+          docker compose up --build -d
+          url=http://127.0.0.1:8080/api/importar/arquivoexcel
+          curl -sS --retry 20 --retry-connrefused --retry-delay 2 "$url" -o /dev/null
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -F file=@exemplo.xlsx "$url")" = 200
+          truncate -s 5300000 /tmp/large.xlsx
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -F file=@/tmp/large.xlsx "$url")" = 413
